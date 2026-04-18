@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gravity Jumper</title>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            font-family: 'Arial', sans-serif;
+            background-color: #1e1e2f;
+            color: white;
+            margin: 0;
+            padding-top: 20px;
+            user-select: none;
+            height: 100vh;
+        }
+        #game-container {
+            position: relative;
+            width: 90%;
+            max-width: 600px;
+            height: 70vh;
+            background-color: #2a2a42;
+            border: 5px solid #5a5a85;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        .falling-object {
+            position: absolute;
+            width: 30px;
+            height: 30px;
+            background-color: #ff6b6b;
+            border-radius: 50%;
+            bottom: 0;
+            transition: transform 0.1s linear;
+            box-shadow: 0 0 5px rgba(255, 107, 107, 0.7);
+        }
+        #score-board {
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            text-align: center;
+        }
+        #message {
+            margin-top: 10px;
+            font-size: 1.2em;
+            color: #ffd166;
+        }
+    </style>
+</head>
+<body>
+    <h1>Gravity Jumper</h1>
+    <div id="score-board">Score: <span id="score">0</span></div>
+    <div id="game-container">
+        <!-- Falling objects will be appended here -->
+    </div>
+    <div id="message">Click the falling spheres to score points!</div>
+
+    <script>
+        const container = document.getElementById('game-container');
+        const scoreDisplay = document.getElementById('score');
+        const messageDisplay = document.getElementById('message');
+
+        let score = 0;
+        let gameInterval = null;
+        let objectSpawnInterval = null;
+        const GRAVITY = 0.3;
+        const GAME_SPEED = 2; // Controls horizontal speed of falling objects
+        let isGameOver = false;
+
+        function updateScore(points) {
+            score += points;
+            scoreDisplay.textContent = score;
+        }
+
+        function createObject() {
+            if (isGameOver) return;
+
+            const object = document.createElement('div');
+            object.classList.add('falling-object');
+            // Random horizontal starting position
+            const startX = Math.random() * (container.clientWidth - 30);
+            object.style.left = `${startX}px`;
+            object.style.top = '0px';
+            object.dataset.hit = 'false'; // Track if it was already clicked
+
+            container.appendChild(object);
+        }
+
+        function updateObjects() {
+            if (isGameOver) {
+                clearInterval(gameInterval);
+                return;
+            }
+
+            const objects = document.querySelectorAll('.falling-object');
+            
+            objects.forEach(obj => {
+                // Update vertical position (Gravity)
+                let currentY = parseFloat(obj.style.bottom) || 0;
+                let newY = currentY + GRAVITY;
+                
+                // Update horizontal position (Simulating wind/drift)
+                let currentX = parseFloat(obj.style.left) || 0;
+                let newX = currentX + (GAME_SPEED * 0.1); 
+
+                obj.style.bottom = `${newY}px`;
+                obj.style.left = `${newX}px`;
+                
+                // Check for 'missed' state (hits the bottom boundary)
+                if (newY >= container.clientHeight - 30) {
+                    if (obj.dataset.hit === 'false') {
+                        // Penalty for missing
+                        updateScore(-1);
+                        messageDisplay.textContent = "Missed one! Better luck next time.";
+                    }
+                    obj.remove();
+                }
+            });
+        }
+
+        function handleGameClick(event) {
+            if (isGameOver) return;
+
+            const target = event.target.closest('.falling-object');
+            if (target && target.dataset.hit === 'false') {
+                // Successful hit
+                updateScore(10);
+                messageDisplay.textContent = "HIT! +10 Points!";
+                
+                // Mark as hit and remove it instantly
+                target.style.backgroundColor = '#4CAF50'; // Green color on hit
+                target.dataset.hit = 'true';
+                target.style.transition = 'none';
+                target.style.opacity = '0';
+                
+                setTimeout(() => {
+                    target.remove();
+                }, 100);
+            } else if (!target) {
+                // Clicked background, just show general feedback
+                messageDisplay.textContent = "Keep clicking those falling spheres!";
+            }
+        }
+
+        function startGame() {
+            if (gameInterval) return; // Prevent multiple start calls
+
+            score = 0;
+            updateScore(0);
+            isGameOver = false;
+            messageDisplay.textContent = "Click the falling spheres to score points!";
+
+            // Clear existing objects
+            container.innerHTML = '';
+
+            // 1. Update position game loop (runs constantly)
+            gameInterval = setInterval(updateObjects, 20);
+
+            // 2. Object spawning loop (spawns every 800ms)
+            objectSpawnInterval = setInterval(createObject, 800);
+            
+            // 3. Click listener
+            container.addEventListener('mousedown', handleGameClick);
+            container.addEventListener('touchstart', (e) => {
+                e.preventDefault(); // Prevent mobile scrolling issues
+                handleGameClick(e);
+            });
+        }
+
+        function endGame() {
+            isGameOver = true;
+            clearInterval(gameInterval);
+            clearInterval(objectSpawnInterval);
+            container.removeEventListener('mousedown', handleGameClick);
+            container.removeEventListener('touchstart', handleGameClick);
+            messageDisplay.textContent = `GAME OVER! Your final score is: ${score}. Refresh to play again!`;
+            
+            // Style the container to indicate end state
+            container.style.border = '5px solid #e74c3c';
+            container.style.backgroundColor = '#3a2a3a';
+        }
+
+        // Initialize the game when the page loads
+        window.onload = startGame;
+
+        // Optional: Add a mechanism to end the game after a set time, or rely on user interaction.
+        // For simplicity, we'll let the user stop it or refresh.
+        // If we wanted to simulate a 'game over' condition:
+        // setTimeout(endGame, 60000); // Ends after 60 seconds
+    </script>
+</body>
+</html>
